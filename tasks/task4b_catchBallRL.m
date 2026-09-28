@@ -8,7 +8,7 @@ function task4b_catchBallRL()
 % in tempo. La visualizzazione mostra alcune iterazioni in cui la palla
 % NON viene catturata (base fuori posizione) e infine quella corretta.
 %
-% Interazione: premere SPAZIO per avanzare alla prossima iterazione.
+% Interazione: le iterazioni avanzano automaticamente ogni 2 secondi.
 %
 % Uso:
 %   >> task4b_catchBallRL
@@ -67,7 +67,7 @@ for i=1:numel(shown), fprintf('ep%d(reach %.2f) ', shown(i).episode, shown(i).re
 fprintf('| poi la finale (ep %d)\n', finalSnap.episode);
 
 % ------------------------------------------------------------------
-% ANIMAZIONE (con avanzamento da tastiera SPAZIO)
+% ANIMAZIONE (avanzamento automatico ogni 2 secondi)
 % ------------------------------------------------------------------
 dt = 0.03;
 Tend = max(tCatch, tLand) + 0.6;
@@ -90,12 +90,12 @@ hPath  = [];
 for i = 1:numel(shown)+1
     if i <= numel(shown)
         s = shown(i); caught = false; col=[0.85 0.1 0.1];
-        promptSpace(fig, hTitle, sprintf('Premi SPAZIO per l''iterazione %d  (%d di %d)', ...
+        promptSpace(fig, hTitle, sprintf('Prossima iterazione: %d  (%d di %d)', ...
             s.episode, i, numel(shown)+1));
         set(hTitle,'String',sprintf('Iterazione %d — base fuori posizione', s.episode));
     else
         s = finalSnap; caught = true; col=[0.1 0.6 0.15];
-        promptSpace(fig, hTitle, sprintf('Premi SPAZIO per l''iterazione FINALE (ep %d)', s.episode));
+        promptSpace(fig, hTitle, sprintf('Prossima iterazione: FINALE (ep %d)', s.episode));
         set(hTitle,'String',sprintf('Iterazione finale (%d) — spostamento CORRETTO', s.episode));
     end
     hPath = drawPathLine(hPath, s.path, col);
@@ -176,7 +176,7 @@ set(hTitle,'String',msg,'Color',[0 0 0.7]); drawnow;
 setappdata(fig,'goNext',false);
 oldfcn = get(fig,'KeyPressFcn');
 set(fig,'KeyPressFcn',@onKey);
-while ishandle(fig) && ~getappdata(fig,'goNext'), pause(0.05); end
+pause(2);   % avanzamento automatico: 2 secondi tra le iterazioni
 if ishandle(fig), set(fig,'KeyPressFcn',oldfcn); set(hTitle,'String',old,'Color','k'); end
 end
 function onKey(src,evt)
