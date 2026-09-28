@@ -11,7 +11,7 @@ function [p, v] = ballTrajectory(ball, t)
 %
 
 
-t = t(:);
+t = t(:)';   % riga: t deve essere RIGA (1xN)
 L  = ball.L(:);
 v0 = ball.v0(:);
 g  = ball.g;
