@@ -1,0 +1,143 @@
+% =====================================================================
+\chapter{Modello del robot}\label{ch:modello}
+% =====================================================================
+
+\section{Cinematica diretta}
+Ogni giunto $i$ \`e descritto dai parametri DH standard
+$(a_i,\alpha_i,d_i,\theta_i)$ della Tabella~\ref{tab:dh}. La trasformazione
+omogenea elementare \`e
+\begin{equation}
+{}^{i-1}\vv A_i(\theta_i)=
+\begin{bmatrix}
+c\theta_i & -s\theta_i c\alpha_i & s\theta_i s\alpha_i & a_i c\theta_i\\
+s\theta_i & c\theta_i c\alpha_i & -c\theta_i s\alpha_i & a_i s\theta_i\\
+0 & s\alpha_i & c\alpha_i & d_i\\
+0&0&0&1
+\end{bmatrix},
+\end{equation}
+con $c\cdot=\cos\cdot$, $s\cdot=\sin\cdot$ e $\theta_i=\theta_{i}^{\text{off}}+q_i$.
+La posa dell'EE nel frame di base del braccio \`e il prodotto
+\begin{equation}
+{}^{0}\vv T_e(\q)={}^{0}\vv A_1(q_1)\,{}^{1}\vv A_2(q_2)\,{}^{2}\vv A_3(q_3).
+\end{equation}
+
+\begin{table}[htbp]
+\centering
+\caption{Parametri di Denavit--Hartenberg del braccio 3~DOF
+($L_0=\SI{0.10}{m}$, $L_1=\SI{0.30}{m}$, $L_2=\SI{0.25}{m}$).}
+\label{tab:dh}
+\begin{tabular}{cccccc}
+\toprule
+Giunto $i$ & $a_i$ [m] & $\alpha_i$ [rad] & $d_i$ [m] & $\theta_i$ & tipo\\
+\midrule
+1 (vita)   & $0$   & $\pi/2$ & $L_0$ & $q_1$ & rotoidale\\
+2 (spalla) & $L_1$ & $0$     & $0$   & $q_2$ & rotoidale\\
+3 (gomito) & $L_2$ & $0$     & $0$   & $q_3$ & rotoidale\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cinematica dell'intero sistema (base + braccio)}
+La posa dell'EE nel frame \emph{globale} si ottiene componendo la
+trasformazione della base con quella del braccio:
+\begin{equation}
+{}^{w}\vv T_e = {}^{w}\vv T_b(\vv q_b)\;{}^{0}\vv T_e(\q),\qquad
+{}^{w}\vv T_b=\begin{bmatrix}\vv R & \vv p\\ \vv 0^\top & 1\end{bmatrix}
+\begin{bmatrix}\vv I & \vv o_m\\ \vv 0^\top & 1\end{bmatrix}.
+\end{equation}
+Per la base \emph{planare} $\vv q_b=[x,y,\theta]$ si ha $\vv R=\vv R_z(\theta)$,
+$\vv p=[x,y,0]^\top$; per la base \emph{completa}
+$\vv q_b=[x,y,z,\phi,\vartheta,\psi]$ (usata sulla rampa)
+$\vv R=\vv R_z(\psi)\vv R_y(\vartheta)\vv R_x(\phi)$, $\vv p=[x,y,z]^\top$. Il
+vettore $\vv o_m=[0,0,h_b]^\top$ solleva il frame al punto di montaggio del
+braccio; sulla rampa esso ruota con la base, cos\`i il braccio resta solidale al
+telaio inclinato.
+
+\section{Cinematica differenziale}
+La velocit\`a dell'EE \`e legata alle velocit\`a di giunto dallo
+\textbf{Jacobiano geometrico} $\vv J(\q)\in\R^{6\times3}$. Per la catena di
+giunti rotoidali, la colonna $i$-esima \`e
+\begin{equation}
+\vv J_i=\begin{bmatrix}\vv z_{i-1}\times(\vv p_e-\vv p_{i-1})\\[2pt]\vv z_{i-1}\end{bmatrix},
+\qquad
+\vv J=\begin{bmatrix}\Jv\\ \Jw\end{bmatrix},
+\end{equation}
+dove $\vv z_{i-1}$ \`e l'asse del giunto $i$ e $\vv p_{i-1}$ l'origine del frame
+$i-1$, entrambi espressi nel frame $0$. La parte lineare
+$\Jv\in\R^{3\times3}$ lega velocit\`a di giunto e velocit\`a lineare dell'EE,
+$\dot{\vv p}_e=\Jv\dq$, ed \`e alla base sia della cinematica inversa sia dei
+calcoli di forza e velocit\`a (Cap.~\ref{ch:ambiente}).
+
+\section{Cinematica inversa}
+La cinematica inversa di posizione \`e risolta \emph{numericamente} con il metodo
+di Newton basato sullo Jacobiano, regolarizzato (\emph{damped least squares},
+DLS) per robustezza in prossimit\`a delle singolarit\`a:
+\begin{equation}
+\vv e=\vv p_{\text{des}}-\vv p(\q),\qquad
+\Delta\q=\Jv^\top\!\left(\Jv\Jv^\top+\lambda^2\vv I\right)^{-1}\vv e,\qquad
+\q\leftarrow\q+\alpha\,\Delta\q,
+\end{equation}
+con smorzamento $\lambda=10^{-2}$ e passo $\alpha$. Gli angoli sono riportati in
+$[-\pi,\pi]$ e saturati ai limiti articolari. Per target espressi nel frame
+globale, il punto \`e prima riportato nel frame di base tramite
+$({}^{w}\vv T_b)^{-1}$.
+
+\section{Dinamica}
+Il modello dinamico segue la formulazione di \textbf{Eulero--Lagrange}
+\begin{equation}\label{eq:dyn}
+\Mq\,\ddq+\Cq\,\dq+\Gq=\vv\tau,
+\end{equation}
+con $\Mq$ matrice d'inerzia simmetrica definita positiva, $\Cq$ termini di
+Coriolis/centrifughi e $\Gq$ termini gravitazionali. La matrice d'inerzia \`e
+assemblata dai contributi cinetici dei singoli link tramite gli Jacobiani dei
+baricentri:
+\begin{equation}
+\Mq=\sum_{i=1}^{3}\Big(m_i\,\vv{J}_{v,i}^\top\vv{J}_{v,i}
++\vv{J}_{\omega,i}^\top\,\vv R_i\vv I_i\vv R_i^\top\,\vv{J}_{\omega,i}\Big).
+\end{equation}
+I termini di Coriolis derivano dai \textbf{simboli di Christoffel}
+\begin{equation}
+c_{ijk}=\tfrac12\!\left(\frac{\partial M_{ij}}{\partial q_k}
++\frac{\partial M_{ik}}{\partial q_j}-\frac{\partial M_{jk}}{\partial q_i}\right),
+\qquad C_{ij}=\sum_{k}c_{ijk}\,\dot q_k,
+\end{equation}
+e i termini gravitazionali dal gradiente dell'energia potenziale
+$U=\sum_i m_i g\,z_{c_i}$, ossia $g_i=\partial U/\partial q_i$; le derivate sono
+valutate per differenze finite. I parametri dinamici sono in
+Tabella~\ref{tab:dyn}. Dalla~\eqref{eq:dyn} discendono la \emph{dinamica inversa}
+$\vv\tau=\Mq\ddq+\Cq\dq+\Gq$ (coppie note il moto) e la \emph{dinamica diretta}
+$\ddq=\Mq^{-1}(\vv\tau-\Cq\dq-\Gq)$ (moto note le coppie), quest'ultima usata
+nella simulazione a coppia.
+
+\begin{table}[htbp]
+\centering
+\caption{Parametri dinamici dei link (massa concentrata a met\`a link; inerzia
+ad asta sottile). Base: massa \SI{5.0}{kg}, telaio $0.20\times0.16\times\SI{0.10}{m}$.}
+\label{tab:dyn}
+\begin{tabular}{cccc}
+\toprule
+Link & massa $m_i$ [kg] & lunghezza [m] & raggio equiv.\ $r_i$ [m]\\
+\midrule
+1 & 1,5 & 0,10 & 0,030\\
+2 & 1,2 & 0,30 & 0,030\\
+3 & 0,8 & 0,25 & 0,025\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Statica e dualit\`a forza/velocit\`a}\label{sec:statica}
+Lo stesso Jacobiano governa, per dualit\`a, la trasmissione delle \emph{forze}.
+Per il principio dei lavori virtuali, una forza $\vv F$ applicata dall'EE si
+riflette in coppie di giunto $\vv\tau_F=\Jv^\top\vv F$; includendo la
+compensazione di gravit\`a, l'equilibrio statico richiede
+\begin{equation}\label{eq:statics}
+\vv\tau=\Gq+\Jv^\top\vv F .
+\end{equation}
+L'operazione inversa recupera la forza dalle coppie,
+$\vv F=(\Jv^\top)^{+}(\vv\tau-\Gq)$, dove $(\cdot)^+$ \`e la pseudo-inversa. La
+\emph{mappa duale} in velocit\`a, $\dot{\vv p}_e=\Jv\dq$, permette invece di
+imporre una velocit\`a all'EE scegliendo $\dq=\Jv^{-1}\dot{\vv p}_e$: \`e la
+chiave del lancio (Cap.~\ref{ch:ambiente}).
+
+\figplace{4.5cm}{fig:robot}{Architettura del robot: base mobile e braccio 3~DOF,
+con i frame di base, spalla, gomito ed end-effector.}

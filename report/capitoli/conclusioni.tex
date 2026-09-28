@@ -1,0 +1,15 @@
+% =====================================================================
+\chapter*{Conclusioni}
+\addcontentsline{toc}{chapter}{Conclusioni}
+% =====================================================================
+A partire da un unico modello di robot mobile manipolatore, implementato da zero,
+si \`e costruita una libreria modulare che copre cinematica diretta e differenziale,
+dinamica lagrangiana, statica delle forze e pianificazione. Sei task di natura
+crescente ne mostrano l'uso: dal semplice pick \& place fino al lancio balistico,
+passando per il controllo a coppia, l'evitamento ostacoli con A*, l'intercettazione
+al volo e la spinta con forza controllata. I risultati numerici confermano la
+correttezza delle formulazioni (errori di IK e di cattura dell'ordine di
+$10^{-5}$--$10^{-7}\,\si{m}$, dualit\`a forza/coppia a $10^{-14}\,\si{N}$).
+Estensioni naturali includono un controllore di forza in anello chiuso, un planner
+nello spazio congiunto base+braccio, la stima della traiettoria da misure rumorose
+e la modellazione dinamica della base.

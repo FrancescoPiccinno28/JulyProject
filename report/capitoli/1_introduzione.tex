@@ -1,0 +1,66 @@
+% =====================================================================
+\chapter{Introduzione}
+% =====================================================================
+
+\section{Architettura meccanica}
+Il sistema \`e un \emph{mobile manipulator}: un \textbf{braccio antropomorfo a 3
+gradi di libert\`a} (giunti rotoidali di \emph{vita}, \emph{spalla} e
+\emph{gomito}) montato su una \textbf{base mobile} che si sposta nel piano. La
+scelta di 3 DOF \`e volutamente minimale: consente di controllare la
+\emph{posizione} dell'organo terminale (end-effector, EE) nello spazio
+tridimensionale, delegando alla base la copertura di spazi di lavoro ampi che il
+solo braccio non potrebbe raggiungere. Questa suddivisione dei compiti
+(\emph{la base porta, il braccio manipola}) \`e il filo conduttore di tutti i task.
+
+Il braccio \`e descritto con la convenzione di \textbf{Denavit--Hartenberg}
+standard; le lunghezze dei link sono $L_0=\SI{0.10}{m}$ (colonna
+base--spalla), $L_1=\SI{0.30}{m}$ (braccio) e $L_2=\SI{0.25}{m}$ (avambraccio),
+per una portata orizzontale massima $L_1+L_2=\SI{0.55}{m}$. La base \`e un
+telaio compatto ($0.20\times0.16\times\SI{0.10}{m}$) modellato come veicolo
+planare; per il task su piano inclinato la sua posa \`e generalizzata a sei
+componenti $[x,y,z,\text{roll},\text{pitch},\text{yaw}]$, cos\`i da poter
+salire e inclinarsi su una rampa.
+
+\section{I task}
+Sono stati progettati sei task (pi\`u una variante), pensati per esercitare
+aspetti diversi e crescenti della robotica:
+\begin{enumerate}[nosep]
+  \item \textbf{Pick \& place con base mobile}: il punto di deposito \`e fuori
+        portata dalla posa iniziale, quindi la base deve rototraslare.
+  \item[1\textsuperscript{bis}.] \textbf{Variante a coppia}: lo stesso task, ma
+        il braccio \`e mosso da un \emph{controllo a coppia calcolata} con
+        simulazione dinamica, non pi\`u in modo puramente cinematico.
+  \item \textbf{Pick \& place con dislivello}: prelievo a terra, salita di una
+        rampa con la base, deposito in cima a un piedistallo sopraelevato.
+  \item \textbf{Pick \& place con ostacoli}: muri che obbligano a deviare
+        lateralmente e una trave che vieta la scorciatoia ``braccio in alto'';
+        il percorso \`e trovato da un pianificatore \textbf{A*}.
+  \item \textbf{Cattura al volo}: intercettazione di una palla in moto di
+        proiettile, con moto coordinato di base e braccio.
+  \item \textbf{Spinta con forza controllata}: il robot spinge un blocco con
+        attrito, mostrando i \emph{calcoli di forza} (statica, $\Jv^\top$).
+  \item \textbf{Lancio nel cestino}: il robot lancia una pallina in un cestino a
+        coordinate note (\emph{targeting} balistico e cinematica differenziale).
+\end{enumerate}
+
+\section{Strumenti e metodologie}
+Il progetto \`e sviluppato interamente in \textsc{Matlab}, con codice
+\textbf{modulare} e senza ricorrere a funzioni predefinite per cinematica o
+dinamica: tutte le equazioni della robotica sono scritte esplicitamente. Gli
+strumenti principali sono: la cinematica diretta via matrici omogenee DH; lo
+\textbf{Jacobiano geometrico} per la cinematica differenziale, la cinematica
+inversa (metodo di Newton con \emph{damped least squares}), la statica delle
+forze ($\Jv^\top$) e la mappa velocit\`a; la \textbf{dinamica} in formulazione di
+Eulero--Lagrange (matrici $\vv M$, $\vv C$, $\vv g$); la \textbf{pianificazione}
+di traiettorie polinomiali quintiche e di percorsi con \textbf{A*}; alcuni
+\textbf{modelli d'ambiente} (attrito di Coulomb, moto del proiettile, ostacoli
+rigidi, piano inclinato). Sul fronte controllo si adottano schemi di difficolt\`a
+crescente, dal \emph{feed-forward} cinematico al \emph{computed torque}
+dinamico, fino alla mappa statica di forza.
+
+\section{Struttura del documento}
+Il Capitolo~\ref{ch:modello} presenta il modello del robot (cinematica,
+cinematica differenziale, dinamica, statica). Il Capitolo~\ref{ch:ambiente}
+descrive i modelli dell'ambiente, la pianificazione e gli schemi di controllo
+che vengono poi simulati. Il Capitolo~\ref{ch:sim} illustra l'ambiente di
+simulazione, gli scenari e i risultati task per task.
