@@ -1,84 +1,38 @@
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%              Author: Emanuele Donno e                  %
-%                      Simone Casciaro  2023             %
-%                                                        %
-%                                                        %
-%  Template creato ispirandosi alle linee guida fornite  %
-%  per la creazione del proprio lavoro di tesi.          %
-%                                                        %
-%  N.B.: Non è un documento ufficiale! Riferirsi al      %
-%  sito dell'università per scaricare il template        %
-%  ufficiale in Word. Questa è solo una mia creazione    %
-%  per gli studenti che vogliano cimentarsi nella        %
-%  scrittura della propria tesi in LaTeX                 %
-%                                                        %
-%  Per il logo da utilizzare nel template riferirsi      %
-%  al sito dell'università e al template in Word.        %
-%  Qui ho caricato una semplice bozza che potrebbe       %
-%  non corrispondere nel futuro                          %
-%                                                        %
-%                 Ad astra per aspera!                   %
-%                                                        %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% =====================================================================
+%  RELAZIONE DI PROGETTO - FONDAMENTI DI ROBOTICA
+%  Robot mobile manipolatore 3-DOF su base mobile
+%
+%  Compilare (due passate per indice e riferimenti):
+%     pdflatex relazione.tex
+%     pdflatex relazione.tex
+%  I capitoli sono nella sottocartella capitoli/ (inclusi con \input).
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
 
-\documentclass[a4paper, 12pt, notitlepage]{report}
-\usepackage[T1]{fontenc}
-\usepackage{textcomp}
-%\usepackage{palatino}
-
+% ------------------------- Pacchetti -------------------------
 \usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
 \usepackage[italian]{babel}
-\usepackage{verbatim}
-\usepackage{listings}
-\usepackage{enumitem}
-\usepackage{physics}
-
-\usepackage{pdfpages}
-\usepackage{qrcode}
-\usepackage{esvect}
-
-
-
-%%% Section to break url in bibliography %%%
-\usepackage{url}
-\usepackage{breakurl}
-\usepackage[breaklinks]{hyperref}
-
-\def\UrlBreaks{\do\/\do-}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-
-\usepackage{hyperref}
-\usepackage{etoc}
-
-\usepackage{float}
-\usepackage{amsmath}
-\usepackage{amsfonts}
-\usepackage{amssymb}
-\usepackage{mathtools}
-
-% ============================================================
-%  AGGIUNTE per i capitoli del progetto di robotica
-% ------------------------------------------------------------
-%  - bm      : vettori/matrici in grassetto (comando \bm, usato da \vv)
-%  - siunitx : unità di misura (\SI, \si, \degree, ...)
-%  Nota: il pacchetto "physics" definisce \qty, che va in conflitto con
-%  \qty di siunitx. Poiché nei capitoli del progetto si usa \qty di
-%  siunitx (e non quello di physics per le parentesi), si "libera" il
-%  nome \qty prima di caricare siunitx.
-% ============================================================
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
 \usepackage{bm}
-\let\qty\undefined
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[a4paper,margin=2.6cm]{geometry}
 \usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+% siunitx: virgola come separatore decimale
 \sisetup{output-decimal-marker={,}}
-% ============================================================
 
+\onehalfspacing
 
-% ---- notazione (progetto robotica) ----
-% \vv è già definito da esvect: lo si ridefinisce come "vettore in grassetto".
-\makeatletter
-\@ifundefined{vv}{\newcommand{\vv}[1]{\bm{#1}}}{\renewcommand{\vv}[1]{\bm{#1}}}
-\makeatother
+% ------------------------- Notazione -------------------------
+\newcommand{\vv}[1]{\bm{#1}}                 % vettori/matrici in grassetto
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\Jv}{\vv{J}_v}
 \newcommand{\Jw}{\vv{J}_\omega}
@@ -88,259 +42,50 @@
 \newcommand{\Mq}{\vv{M}(\vv{q})}
 \newcommand{\Cq}{\vv{C}(\vv{q},\dot{\vv{q}})}
 \newcommand{\Gq}{\vv{g}(\vv{q})}
+\newcommand{\Tr}{^{\mathsf{T}}}
 
-\usepackage{fancyvrb}
-\usepackage{xcolor}
-
-\usepackage{graphicx} % graphics package
-\graphicspath{ {./media/} } % images folder path
-
-\usepackage{booktabs}
-
-% ---- segnaposto figure (rende il documento compilabile senza immagini) ----
+% ------------- Segnaposto figure (compila senza immagini) -------------
 % Sostituire il corpo con \includegraphics{...} per inserire gli screenshot.
 \newcommand{\figplace}[3]{%
   \begin{figure}[htbp]\centering
   \setlength{\fboxsep}{6pt}%
-  \fbox{\parbox[c][#1][c]{0.78\linewidth}{\centering\itshape\small
-    [Spazio per figura] \\[2pt] #3}}%
+  \fbox{\parbox[c][#1][c]{0.80\linewidth}{\centering\itshape\small
+    [Spazio per figura]\\[3pt] #3}}%
   \caption{#3}\label{#2}
   \end{figure}}
 
-\usepackage{geometry}
-
-
-\geometry{
-    a4paper,
-    top=30mm,
-    bottom =30mm,
-    left=35mm,
-    %left=40mm,
-    right=35mm
-    %right=25mm
-    }
-
-\usepackage{setspace}
-\onehalfspace % interlinea 1.5
-%\singlespace 
-
-
-\usepackage{rotating}
-
-\usepackage{lscape}
-
-
-\renewcommand*\contentsname{Index}
-
-% \unisalento command
-\newcommand{\unisalento}{\href{http://www.unisalento.it}{\textbf{\emph{Università del Salento}}}}
-
-% colors for code snippets
-\definecolor{codegreen}{rgb}{0,0.7,0.5}
-\definecolor{codegray}{rgb}{0.5,0.5,0.5}
-\definecolor{codeblue}{rgb}{0,0.5,0.82}
-\definecolor{backcolour}{rgb}{0.95,0.95,0.95}
-
-\lstdefinestyle{mystyle}{
-    backgroundcolor=\color{backcolour},   
-    commentstyle=\color{codegreen},
-    keywordstyle=\color{orange},
-    numberstyle=\tiny\color{codegray},
-    stringstyle=\color{codeblue},
-    basicstyle=\ttfamily\footnotesize,
-    breakatwhitespace=false,         
-    breaklines=true,                 
-    captionpos=b,                    
-    keepspaces=true,                 
-    numbers=left,                    
-    numbersep=5pt,                  
-    showspaces=false,                
-    showstringspaces=false,
-    showtabs=false,                  
-    tabsize=2
-}
-
-\lstset{frame=tb,
-  language=Java,
-  aboveskip=3mm,
-  belowskip=3mm,
-  showstringspaces=false,
-  columns=flexible,
-  basicstyle={\small\ttfamily},
-  numbers=none,
-  numberstyle=\tiny\color{gray},
-  keywordstyle=\color{blue},
-  commentstyle=\color{dkgreen},
-  stringstyle=\color{mauve},
-  breaklines=true,
-  breakatwhitespace=true,
-  tabsize=3
-}
-
-\lstset{style=mystyle}
-
-\lstdefinestyle{PlantUML}{
-  language=PlantUML,
-  basicstyle=\ttfamily,
-  keywordstyle=\color{blue},
-  commentstyle=\color{green!70!black},
-  stringstyle=\color{orange},
-  breaklines=true,
-  showstringspaces=false,
-  tabsize=2,
-  frame=single,
-  numbers=left,
-  numberstyle=\tiny\color{gray},
-  backgroundcolor=\color{gray!10},
-  captionpos=b
-}
-
-\lstdefinelanguage{json}{
-    numbers=left,
-    numberstyle=\small,
-    frame=single,
-    rulecolor=\color{black},
-    showspaces=false,
-    showtabs=false,
-    breaklines=true,
-    postbreak=\raisebox{0ex}[0ex][0ex]{\ensuremath{\color{gray}\hookrightarrow\space}},
-    breakatwhitespace=true,
-    basicstyle=\ttfamily\small,
-    upquote=true,
-    morestring=[b]",
-    stringstyle=\color{string},
-    literate=
-     *{0}{{{\color{numb}0}}}{1}
-      {1}{{{\color{numb}1}}}{1}
-      {2}{{{\color{numb}2}}}{1}
-      {3}{{{\color{numb}3}}}{1}
-      {4}{{{\color{numb}4}}}{1}
-      {5}{{{\color{numb}5}}}{1}
-      {6}{{{\color{numb}6}}}{1}
-      {7}{{{\color{numb}7}}}{1}
-      {8}{{{\color{numb}8}}}{1}
-      {9}{{{\color{numb}9}}}{1}
-      {\{}{{{\color{delim}{\{}}}}{1}
-      {\}}{{{\color{delim}{\}}}}}{1}
-      {[}{{{\color{delim}{[}}}}{1}
-      {]}{{{\color{delim}{]}}}}{1},
-}
-
-
-\newenvironment{dedication}
-  {%\clearpage           % we want a new page          %% I commented this
-   \thispagestyle{empty}% no header and footer
-   \vspace*{\stretch{1}}% some space at the top
-   \itshape             % the text is in italics
-   \raggedleft          % flush to the right margin
-  }
-  {\par % end the paragraph
-   \vspace{\stretch{3}} % space at bottom is three times that at the top
-   \clearpage           % finish off the page
-  }
-
-% frontispiece created with \title command
-\title{
-    \IfFileExists{media/unilogo.png}{\includegraphics[scale=0.4]{unilogo.png}}{%
-      \fbox{\parbox[c][2.2cm][c]{6cm}{\centering\itshape\small logo Universit\`a\\ (media/unilogo.png)}}}
-    \singlespace 
-    \vspace{0.3cm}
-    {\Huge{\textbf{Università del Salento}}}
-    
-    \normalfont{Dipartimento di Ingegneria dell'Innovazione
-    Laurea Magistrale in Ingegneria Informatica
-    }
-    \par\noindent\rule{\textwidth}{0.4pt}
-    
-    \vspace{0.2cm}
-    
-    \par \large{Progetto per  \textit{FONDAMENTI DI ROBOTICA}}
-    
-    \vspace{0.3cm}
-
-    \par \Large{\textbf{Braccio robotico (3DOF) su base mobile}}
-    
-    \vspace{3.0cm}
-
-
-
-    \par \hfill \small{\textbf{Studente:} 
-    \par \hfill \emph{\textbf{Francesco Piccinno}}
-    %\par \hfill \emph{\textbf{Matricola n°1234567}}
-    }
-
-    \vspace{1cm} %aggiunta io
-    \par\noindent\rule{\textwidth}{0.4pt}
-    \vspace{0.3cm}
-    
-    \small{\textbf{ANNO ACCADEMICO 2025/2026}}
-    \thispagestyle{empty}
-    }
-    
-\author{} % lasciare vuoto
-\date{}   % lasciare vuoto
-
-
-
+% ------------------------- Frontespizio -------------------------
 \begin{document}
-    % frontispiece creation
-    \maketitle
 
-    % blank page
-    \mbox{}
-    \thispagestyle{empty}
+\begin{titlepage}
+\centering
+\IfFileExists{media/unilogo.png}{\includegraphics[width=3.2cm]{media/unilogo.png}\\[0.4cm]}{}
+{\Large\scshape Universit\`a del Salento}\\[0.2cm]
+{\normalsize Dipartimento di Ingegneria dell'Innovazione}\\[0.1cm]
+{\normalsize Laurea Magistrale in Ingegneria Informatica}\\[0.8cm]
+\rule{\linewidth}{0.4pt}\\[0.5cm]
+{\large Progetto per \textbf{\textsc{Fondamenti di Robotica}}}\\[0.5cm]
+{\LARGE\bfseries Robot mobile manipolatore a 3 gradi di libert\`a:\\[0.2cm]
+modellazione, controllo e apprendimento per rinforzo}\\[0.4cm]
+\rule{\linewidth}{0.4pt}\\[1.2cm]
 
-\newpage
+\begin{flushright}
+\textbf{Studente:}\\
+\emph{Francesco Piccinno}
+\end{flushright}
 
+\vfill
+{\small Anno Accademico 2025/2026}
+\end{titlepage}
 
-  % \begin{dedication}
+\thispagestyle{empty}
+\tableofcontents
 
-  %   \par \hfill \small{Una vita senza ricerca non}
-  %    \par \hfill \small{ è degna di essere vissuta.}
-  %    \par \hfill \small{ Socrate}
-    
-  % \end{dedication}
-
-
-    % index creation
-    \hypersetup{hidelinks}
-    \tableofcontents
-    \thispagestyle{empty}
-
-
-    % Capitolo 1: Introduzione
-    \input{./capitoli/1_introduzione.tex}
-
-    % Capitolo 2: Modello del robot
-    \input{./capitoli/2_modello.tex}
-    
-    % Capitolo 3: Ambiente, pianificazione e schemi di controllo
-    \input{./capitoli/3_ambiente.tex}
-
-    % Capitolo 4: Ambiente di simulazione e risultati
-    \input{./capitoli/4_simulazioni.tex}
-
-    % Conclusioni
-    \input{./capitoli/conclusioni.tex}
-
-    
-    % AGGIUNGI SOTTO L'INPUT DEI RINGRAZIAMENTI %
-    % \input{./capitoli/ringraziamenti.tex}
-
-    
-
-    % List of figures
-    %\newpage
-    %\listoffigures
-    
-    % List of tables
-    %\newpage
-    %\listoftables
-
-  
-
-  
-
-%%%%%%%%%%%%% end %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% ------------------------- Capitoli -------------------------
+\input{capitoli/1_introduzione.tex}
+\input{capitoli/2_modello.tex}
+\input{capitoli/3_ambiente_controllo.tex}
+\input{capitoli/4_simulazioni.tex}
+\input{capitoli/conclusioni.tex}
 
 \end{document}

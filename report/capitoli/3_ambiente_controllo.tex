@@ -1,0 +1,275 @@
+% =====================================================================
+\chapter{Ambiente, schemi di controllo e apprendimento}\label{ch:ambiente}
+% =====================================================================
+
+Il modello del robot del Capitolo~\ref{ch:modello} descrive il sistema
+isolato. I task, per\`o, richiedono di modellare anche l'\textbf{ambiente}
+con cui il robot interagisce (proiettili, attrito, ostacoli, piani
+inclinati) e di scegliere \textbf{come} generare il moto. Questo capitolo
+introduce quindi le parti che vengono poi simulate: i modelli d'ambiente, la
+generazione di traiettorie, gli schemi di controllo di difficolt\`a crescente
+e l'apprendimento per rinforzo.
+
+% ---------------------------------------------------------------------
+\section{Modelli dell'ambiente}
+
+\subsection{Moto del proiettile}
+Palla e pallina seguono il moto uniformemente accelerato sotto gravit\`a,
+senza attrito dell'aria:
+\begin{equation}
+\vv p(t)=\vv L+\vv v_0\,t+\tfrac{1}{2}\,\vv a\,t^2,
+\qquad
+\vv v(t)=\vv v_0+\vv a\,t,
+\qquad
+\vv a=[0,\,0,\,-g]\Tr,
+\label{eq:projectile}
+\end{equation}
+con $\vv L$ posizione di lancio e $\vv v_0$ velocit\`a iniziale. Il moto \`e
+uniforme in $x,y$ e uniformemente accelerato (parabolico) in $z$. La
+\eqref{eq:projectile} serve sia per \emph{prevedere} la traiettoria (task di
+cattura) sia per \emph{progettarla} (task di lancio, Sez.~\ref{sec:targeting}).
+Il tempo di volo fino al suolo si ricava da $p_z(t)=0$:
+\begin{equation}
+t_{\text{volo}}=\frac{v_{0,z}+\sqrt{v_{0,z}^2+2\,g\,L_z}}{g}.
+\end{equation}
+
+\subsection{Contatto e attrito (interazione con vincolo)}
+Nella spinta il robot interagisce con un \textbf{blocco rigido appoggiato}
+su un piano orizzontale con attrito di Coulomb. Il contatto \`e modellato
+come vincolo rigido (non elastico): il blocco resta fermo finch\'e la forza
+applicata non supera la soglia di distacco. Detta $N=m\,g$ la reazione
+normale del piano, le due soglie di forza sono
+\begin{equation}
+F_s=\mu_s\,m\,g \quad(\text{spunto statico}),\qquad
+F_k=\mu_k\,m\,g \quad(\text{attrito dinamico}),
+\label{eq:friction}
+\end{equation}
+con $\mu_s>\mu_k$: appena il blocco si muove, la forza d'attrito cala
+(effetto di \emph{stiction}). Durante il moto vale la seconda legge di
+Newton con attrito dinamico:
+\begin{equation}
+F(t)=m\,a(t)+\mu_k\,m\,g .
+\label{eq:pushnewton}
+\end{equation}
+La forza $F$ cos\`i richiesta \`e poi tradotta in coppie di giunto tramite la
+statica~\eqref{eq:statics}. Con i valori adottati ($m=\SI{3}{kg}$,
+$\mu_s=0{,}5$, $\mu_k=0{,}35$) si ha $F_s\approx\SI{14.7}{N}$ e
+$F_k\approx\SI{10.3}{N}$.
+
+\subsection{Ostacoli rigidi e vincoli geometrici}
+Gli ostacoli (muri, travi, scaffali) sono modellati come parallelepipedi
+allineati agli assi (AABB, \emph{axis-aligned bounding box}). La distanza di
+un punto $\vv p$ da un AABB di estremi $[\vv l,\vv u]$ \`e
+\begin{equation}
+d(\vv p)=\big\lVert \max(\vv 0,\;\vv l-\vv p,\;\vv p-\vv u)\big\rVert,
+\label{eq:aabb}
+\end{equation}
+usata per calcolare sia la \emph{clearance} robot--ostacolo (campionando
+telaio e link) sia la clearance braccio--telaio (auto-collisione). Una
+\textbf{trave sopraelevata} impone inoltre un vincolo di altezza: il braccio
+in transito deve restare sotto una quota massima $z\le z_{\text{soffitto}}$.
+
+\subsection{Piano inclinato (rampa)}
+La rampa \`e un vincolo geometrico sulla posa della base. Sul tratto in
+pendenza (di inclinazione $\alpha$, tra $x_0$ e $x_1$) la base assume quota e
+beccheggio dipendenti dalla posizione:
+\begin{equation}
+z(x)=\begin{cases}
+0 & x<x_0\\
+(x-x_0)\tan\alpha & x_0\le x\le x_1\\
+z_{\text{top}} & x>x_1
+\end{cases},
+\qquad
+\vartheta(x)=\begin{cases}
+-\alpha & x_0\le x\le x_1\\
+0 & \text{altrove}
+\end{cases}
+\label{eq:ramp}
+\end{equation}
+con $z_{\text{top}}=(x_1-x_0)\tan\alpha$. Con $\alpha=\SI{18}{\degree}$ si
+ottiene $z_{\text{top}}\approx\SI{0.227}{m}$. \`E il meccanismo che sfrutta la
+posa a 6-DOF della base della~\eqref{eq:fkworld}.
+
+% ---------------------------------------------------------------------
+\section{Generazione di traiettorie}
+Il moto di riferimento (di giunto o cartesiano) \`e generato con profili
+polinomiali \textbf{quintici}, che garantiscono continuit\`a fino
+all'accelerazione. Nella forma base, con velocit\`a e accelerazioni nulle
+agli estremi, il polinomio interpola $q_0\to q_f$ in tempo $t_f$:
+\begin{equation}
+q(\tau)=q_0+(q_f-q_0)\big(10\,s^3-15\,s^4+6\,s^5\big),
+\qquad s=\tau/t_f .
+\label{eq:quintic}
+\end{equation}
+Per il lancio serve invece una quintica con \textbf{condizioni al contorno
+generali} (velocit\`a e accelerazione finali non nulle),
+$q(\tau)=\sum_{k=0}^{5}a_k\tau^k$, con i coefficienti determinati imponendo
+$(q_0,\dot q_0,\ddot q_0)$ e $(q_f,\dot q_f,\ddot q_f)$. Questo consente
+all'EE di raggiungere l'istante di rilascio con la velocit\`a voluta.
+
+% ---------------------------------------------------------------------
+\section{Pianificazione}
+
+\subsection{Intercettazione balistica (cattura)}
+Nota la traiettoria della palla~\eqref{eq:projectile}, si cerca un istante di
+cattura $t_c$ sul ramo discendente in cui la palla si trovi in una fascia di
+quote afferrabili $z\in[z_{\min},z_{\max}]$. Il punto di cattura \`e
+$\vv P_c=\vv p(t_c)$; la base si porta a una distanza di \emph{standoff}
+$\rho$ da $\vv P_c$, orientata verso di esso, e il braccio risolve
+l'IK~\eqref{eq:ikdls} per portare l'EE su $\vv P_c$. La soluzione \`e valida
+se la base arriva in tempo ($\rho/v_b\le t_c$) e l'IK converge.
+
+\subsection{Targeting balistico (lancio)}\label{sec:targeting}
+Problema inverso: noti la posizione di rilascio $\vv p_r$ e il bersaglio
+(cestino) $\vv p_t$, e scelto il tempo di volo $T$, si ricava la velocit\`a
+di rilascio imponendo $\vv p(T)=\vv p_t$ nella~\eqref{eq:projectile}:
+\begin{equation}
+\vv v_{0,xy}=\frac{\vv p_{t,xy}-\vv p_{r,xy}}{T},
+\qquad
+v_{0,z}=\frac{p_{t,z}-p_{r,z}+\tfrac{1}{2}g\,T^2}{T}.
+\label{eq:throwtargeting}
+\end{equation}
+Per imprimere questa velocit\`a all'EE, la mappa differenziale inversa
+fornisce le velocit\`a di giunto al rilascio:
+\begin{equation}
+\dq_{\text{ril}}=\Jv(\q_r)^{-1}\,\vv v_0 .
+\label{eq:throwjoint}
+\end{equation}
+La quintica con velocit\`a al contorno porta poi l'EE al rilascio proprio a
+$\vv v_0$.
+
+\subsection{Percorso su griglia: A*}
+In presenza di ostacoli, il percorso della base \`e cercato su una
+\textbf{griglia di occupazione} 2D, ottenuta ``gonfiando'' le impronte degli
+ostacoli del raggio del robot. A* minimizza il costo
+\begin{equation}
+f(n)=g(n)+h(n),
+\end{equation}
+con $g$ costo cumulato dalla partenza e $h$ euristica euclidea alla meta, su
+celle a 8 vicini. \`E il pianificatore ``classico'' che nei task RL viene
+sostituito da una politica appresa (Sez.~\ref{sec:rl}).
+
+% ---------------------------------------------------------------------
+\section{Schemi di controllo di difficolt\`a crescente}\label{sec:control}
+Le simulazioni adottano tre livelli di controllo, in ordine crescente di
+complessit\`a fisica.
+
+\subsection{Livello 1 --- Controllo cinematico (feed-forward)}
+La traiettoria \`e pianificata (IK sui waypoint + profilo
+quintico~\eqref{eq:quintic}) ed eseguita in modo \emph{cinematico}: le
+configurazioni pianificate \emph{sono} il moto. Le coppie sono calcolate
+\emph{a posteriori} con la dinamica inversa~\eqref{eq:invfwddyn}, come
+grandezza di analisi, senza retroazione.
+
+\subsection{Livello 2 --- Controllo a coppia calcolata}
+Nella variante dinamica il moto \`e generato dalle \emph{coppie}. Con
+linearizzazione a retroazione (\emph{computed torque}) pi\`u azione PD
+sull'errore $\vv e=\q_{\text{ref}}-\q$, la legge di controllo \`e
+\begin{equation}
+\vv\tau=\Mq\big(\ddq_{\text{ref}}+\vv K_d\,\dot{\vv e}+\vv K_p\,\vv e\big)
++\Cq\,\dq+\Gq .
+\label{eq:computedtorque}
+\end{equation}
+Sostituendo la~\eqref{eq:computedtorque} nell'equazione del
+moto~\eqref{eq:dyn} (con modello esatto), la dinamica dell'errore si
+disaccoppia e diventa lineare:
+\begin{equation}
+\ddot{\vv e}+\vv K_d\,\dot{\vv e}+\vv K_p\,\vv e=\vv 0 .
+\label{eq:errdyn}
+\end{equation}
+Scegliendo lo smorzamento critico con pulsazione naturale
+$\omega_n=\SI{20}{rad/s}$ e $\zeta=1$ si ottiene
+\begin{equation}
+K_p=\omega_n^2=400,\qquad K_d=2\omega_n=40 ,
+\end{equation}
+per ciascun giunto. La coppia comandata \`e applicata alla dinamica
+diretta~\eqref{eq:invfwddyn}, integrata con Runge--Kutta del quart'ordine
+(RK4). Poich\'e il modello di controllo coincide con quello simulato,
+l'errore di inseguimento resta dell'ordine di $10^{-3}\,\si{rad}$: le coppie
+comandate coincidono, a meno del termine di correzione
+$\Mq(\vv K_d\dot{\vv e}+\vv K_p\vv e)\approx\vv 0$, con la dinamica inversa
+del Livello 1.
+
+\subsection{Livello 3 --- Controllo statico di forza}
+Nella spinta l'obiettivo \`e una \emph{forza} di contatto: le coppie sono
+calcolate con la statica~\eqref{eq:statics}, e la forza esercitata \`e
+verificata ricostruendola dalle coppie con la~\eqref{eq:staticsinv}. Si
+valuta inoltre la capacit\`a di forza~\eqref{eq:forcecap} lungo la direzione
+di spinta.
+
+% ---------------------------------------------------------------------
+\section{Apprendimento per rinforzo}\label{sec:rl}
+In quattro task il moto non \`e n\'e pianificato n\'e controllato con le
+equazioni precedenti, ma \textbf{appreso} per tentativi ed errori con il
+\emph{Reinforcement Learning} (RL). Il problema \`e formulato come un
+\textbf{processo decisionale di Markov} (MDP) e risolto con Q-learning
+tabellare, implementato da zero.
+
+\subsection{Formulazione MDP e Q-learning}
+Un MDP \`e definito da stati $s$, azioni $a$, una funzione di ricompensa
+$r(s,a)$ e una transizione $s\to s'$. L'agente stima la \textbf{funzione
+valore-azione} $Q(s,a)$ (il ritorno atteso scontato partendo da $s$, facendo
+$a$ e poi seguendo la politica ottima) tramite l'aggiornamento a differenza
+temporale del Q-learning:
+\begin{equation}
+\boxed{\;Q(s,a)\leftarrow Q(s,a)+\alpha\Big[\,r+\gamma\max_{a'}Q(s',a')-Q(s,a)\,\Big]\;}
+\label{eq:qlearning}
+\end{equation}
+con tasso di apprendimento $\alpha$ e fattore di sconto $\gamma$. Le azioni
+in addestramento sono scelte con politica $\varepsilon$-greedy (con
+probabilit\`a $\varepsilon$ un'azione casuale --- \emph{esplorazione} ---
+altrimenti $\arg\max_a Q(s,a)$ --- \emph{sfruttamento}), con $\varepsilon$
+che decade nel tempo. La politica finale \`e greedy:
+$\pi(s)=\arg\max_a Q(s,a)$; la funzione valore \`e $V(s)=\max_a Q(s,a)$.
+
+La ricompensa adottata \`e sparsa e uniforme:
+\begin{equation}
+r=\begin{cases}
++100 & \text{raggiungimento della meta (stato terminale)}\\
+-3   & \text{urto contro un ostacolo (resta fermo)}\\
+-1   & \text{ogni altro passo (favorisce percorsi corti)}
+\end{cases}
+\label{eq:reward}
+\end{equation}
+Opzionalmente si aggiunge uno \textbf{shaping potenziale} che accelera la
+propagazione del valore senza alterare la politica ottima:
+\begin{equation}
+r'\!=r+\gamma\,\Phi(s')-\Phi(s),
+\qquad
+\Phi(s)=-c\cdot d(s,\text{meta}),
+\label{eq:shaping}
+\end{equation}
+con $d(\cdot)$ distanza (in celle o metri) dalla meta e $c$ piccolo
+coefficiente.
+
+\subsection{RL per la base mobile (navigazione)}
+Lo spazio di lavoro planare \`e discretizzato in una griglia; lo stato \`e la
+cella occupata dalla base, le azioni sono le 8 mosse (orto/diagonali) e le
+celle occupate sono vietate. Con la~\eqref{eq:qlearning} l'agente impara a
+raggiungere la meta aggirando gli ostacoli, \emph{sostituendo} A*. Nel task
+di navigazione globale l'addestramento parte a ogni episodio da una cella
+\emph{casuale}: l'agente apprende cos\`i una politica valida da \emph{ogni}
+punto dell'ambiente, non un singolo percorso.
+
+\subsection{RL nello spazio dei giunti (braccio)}
+Nel task di cattura con giunti appresi, l'RL \`e applicato al \textbf{braccio}:
+lo stato \`e la terna di giunti discretizzata $(q_1,q_2,q_3)$, le azioni sono
+i sei incrementi $\pm$ su un singolo giunto, e la meta \`e l'insieme delle
+configurazioni il cui end-effector cade entro una tolleranza dalla palla,
+misurata con la cinematica diretta:
+\begin{equation}
+\mathcal{G}=\big\{\q:\ \lVert \vv p_e(\q)-\vv P_c\rVert\le \text{tol}\big\}.
+\label{eq:jointgoal}
+\end{equation}
+Sono quindi i giunti a \emph{imparare come disporsi nello spazio} per
+afferrare la palla: l'RL trova la configurazione (sostituendo di fatto la
+cinematica inversa), mentre il moto verso di essa \`e generato con profilo
+quintico~\eqref{eq:quintic}. Si noti che, essendo tabellare su griglia,
+l'apprendimento \`e cinematico (impara \emph{posizioni}, non coppie) e la
+precisione \`e limitata dalla risoluzione della griglia dei giunti.
+
+\subsection{Limiti del metodo}
+Il Q-learning tabellare \`e adatto a griglie di dimensione contenuta; per
+spazi continui o molto grandi servirebbe un'approssimazione di funzione (es.
+reti neurali, DQN). Inoltre l'ambiente \`e statico e deterministico: l'agente
+apprende una politica, non un comportamento reattivo a ostacoli mobili.

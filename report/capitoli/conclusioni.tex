@@ -2,14 +2,34 @@
 \chapter*{Conclusioni}
 \addcontentsline{toc}{chapter}{Conclusioni}
 % =====================================================================
-A partire da un unico modello di robot mobile manipolatore, implementato da zero,
-si \`e costruita una libreria modulare che copre cinematica diretta e differenziale,
-dinamica lagrangiana, statica delle forze e pianificazione. Sei task di natura
-crescente ne mostrano l'uso: dal semplice pick \& place fino al lancio balistico,
-passando per il controllo a coppia, l'evitamento ostacoli con A*, l'intercettazione
-al volo e la spinta con forza controllata. I risultati numerici confermano la
-correttezza delle formulazioni (errori di IK e di cattura dell'ordine di
-$10^{-5}$--$10^{-7}\,\si{m}$, dualit\`a forza/coppia a $10^{-14}\,\si{N}$).
-Estensioni naturali includono un controllore di forza in anello chiuso, un planner
-nello spazio congiunto base+braccio, la stima della traiettoria da misure rumorose
-e la modellazione dinamica della base.
+A partire da un unico modello di robot mobile manipolatore, implementato da
+zero, si \`e costruita una libreria che copre cinematica diretta e
+differenziale, cinematica inversa smorzata, dinamica lagrangiana, statica
+delle forze, pianificazione e apprendimento per rinforzo. Undici task di
+natura crescente ne mostrano l'uso: dal semplice pick \& place fino al
+lancio balistico, passando per il controllo a coppia, la salita di una
+rampa, l'evitamento ostacoli, l'intercettazione al volo e la spinta con forza
+controllata.
+
+Il filo conduttore \`e la coerenza fisica delle formulazioni analitiche: la
+stessa matrice d'inerzia usata ``all'indietro'' (dinamica inversa, analisi)
+e ``in avanti'' (controllo a coppia); lo stesso Jacobiano usato per le
+velocit\`a ($\Jv$, nel lancio) e, trasposto, per le forze ($\Jv\Tr$, nella
+spinta); lo stesso modello di proiettile usato per prevedere una traiettoria
+(cattura) e per progettarla (lancio). I risultati numerici confermano la
+correttezza delle equazioni: errori di IK e di cattura dell'ordine di
+$10^{-5}$--$10^{-7}\,\si{m}$ e dualit\`a forza/coppia verificata a
+$10^{-14}\,\si{N}$.
+
+L'ultima famiglia di task introduce una prospettiva diversa: invece di
+\emph{calcolare} il moto dalle equazioni, il robot lo \emph{apprende} per
+tentativi. Il Reinforcement Learning tabellare, applicato sia alla
+navigazione della base sia allo spazio dei giunti del braccio, culmina in una
+politica di navigazione globale valida da qualsiasi punto dell'ambiente ---
+il robot impara ad \emph{orientarsi}, non solo a percorrere una strada.
+
+Estensioni naturali includono: un controllore di forza in anello chiuso con
+sensore; un apprendimento che copra l'intera traiettoria (e non solo la posa
+finale) o che agisca sulle coppie tramite la dinamica diretta; la stima della
+traiettoria del proiettile da misure rumorose; e il passaggio da Q-learning
+tabellare ad approssimazione di funzione per ambienti ad alta dimensione.
