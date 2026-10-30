@@ -112,11 +112,9 @@ Jw = zeros(3, n);
 T_link = T_all{link+1};
 R_i = T_link(1:3, 1:3);
 
-% Posizione del centro di massa: meta' lunghezza lungo x locale
-Lc = arm.link_length(link)/2;
-p_ci = T_link(1:3,4) - R_i*[Lc;0;0];  % il frame link e' all'estremita'
-% (l'origine del frame i secondo DH standard e' all'estremita' distale
-%  del link i lungo x; il baricentro sta a meta', quindi si arretra)
+% Posizione del centro di massa: origine distale del frame + offset nel
+% frame del link (arm.com{i}, lungo l'asse di sviluppo del link)
+p_ci = T_link(1:3,4) + R_i*arm.com{link};
 
 for j = 1:link
     T_prev = T_all{j};        % frame j-1
@@ -138,8 +136,7 @@ U = 0;
 for i = 1:n
     T_link = T_all{i+1};
     R_i = T_link(1:3,1:3);
-    Lc = arm.link_length(i)/2;
-    p_ci = T_link(1:3,4) - R_i*[Lc;0;0];
+    p_ci = T_link(1:3,4) + R_i*arm.com{i};
     U = U + arm.m(i)*arm.g*p_ci(3);
 end
 end

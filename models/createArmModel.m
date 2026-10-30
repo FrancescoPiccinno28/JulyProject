@@ -29,6 +29,11 @@ arm.r = [0.03, 0.03, 0.025];   % raggio equivalente del link
 % usata sia per  calcolo del centro di massa che per inerzia
 arm.link_length = [arm.L0, arm.L1, arm.L2];
 
+% Offset del baricentro nel frame del link (dall'origine distale del frame
+% i al COM): meta' link lungo l'asse di sviluppo. Link 1 = colonna lungo y1
+% (non x1); link 2,3 = aste lungo x.
+arm.com = { [0; -arm.L0/2; 0], [-arm.L1/2; 0; 0], [-arm.L2/2; 0; 0] };
+
 arm.I = cell(1,3);
 %approssimo link come cilindri/aste sottili col baricentro a metà lunghezza
 for i = 1:3

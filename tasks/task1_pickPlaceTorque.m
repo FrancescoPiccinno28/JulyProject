@@ -165,8 +165,8 @@ end
 
 % ======================================================================
 function robustnessStudy(arm, KpCT, KdCT)
-% Confronto su una manovra del braccio (quintica q0->qf) quando l'IMPIANTO
-% ha un payload di +0.5 kg sull'ultimo link, NON noto al controllore.
+% Confronto su una manovra del braccio (quintica q0->qf) c'è un carico
+% di +0.5 kg sull'ultimo link, non noto al controllore.
 %   1) computed torque, modello perfetto         -> errore quasi nullo
 %   2) computed torque, payload non modellato     -> errore residuo
 %   3) PD + comp. gravita', payload non modellato -> errore molto maggiore
@@ -177,7 +177,7 @@ dt = 0.01; T = 2.0; t = 0:dt:T;
 q0 = [0;0;0]; qf = [0.6;0.5;-0.8];
 [Qr, QDr, QDDr] = quinticTrajectory(q0, qf, T, t);
 
-armP = armWithPayload(arm, 0.5);                 % impianto perturbato
+armP = armWithPayload(arm, 0.5);                 % modello con carico aggiunto
 
 gCT.Kp = KpCT; gCT.Kd = KdCT;                     % computed torque (wn=20)
 [Mm,~,~] = computeDynamicsArm(arm, (q0+qf)/2, [0;0;0]);
