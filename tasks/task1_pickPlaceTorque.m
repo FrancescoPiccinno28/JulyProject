@@ -1,6 +1,7 @@
 function task1_pickPlaceTorque()
-% Task 1b: variante dove il moto è generato dalle coppie
-%
+% Task 1b: variante dove il moto e' generato dalle coppie (computed torque).
+% Aggiunge in coda uno STUDIO DI ROBUSTEZZA: impianto con payload non noto
+% al controllore, confronto computed torque vs PD + compensazione di gravita'.
 
 ensurePath();
 
@@ -122,6 +123,11 @@ fprintf('Task completato.\n');
 % ------------------------------------------------------------------
 plotResultsTorque(tl.TIME, tl.Qref, Qsim, TAU, tl.QB);
 
+% ------------------------------------------------------------------
+% STUDIO DI ROBUSTEZZA (payload non modellato)
+% ------------------------------------------------------------------
+robustnessStudy(arm, Kp, Kd);
+
 end
 
 % ======================================================================
@@ -158,10 +164,52 @@ tEnd = tStart + segT;
 end
 
 % ======================================================================
+function robustnessStudy(arm, KpCT, KdCT)
+% Confronto su una manovra del braccio (quintica q0->qf) quando l'IMPIANTO
+% ha un payload di +0.5 kg sull'ultimo link, NON noto al controllore.
+%   1) computed torque, modello perfetto         -> errore quasi nullo
+%   2) computed torque, payload non modellato     -> errore residuo
+%   3) PD + comp. gravita', payload non modellato -> errore molto maggiore
+% Serve dt piu' fine (0.01) per la stabilita' del PD senza modello d'inerzia.
+fprintf('\n--- Studio di robustezza (payload +0.5 kg non modellato) ---\n');
+
+dt = 0.01; T = 2.0; t = 0:dt:T;
+q0 = [0;0;0]; qf = [0.6;0.5;-0.8];
+[Qr, QDr, QDDr] = quinticTrajectory(q0, qf, T, t);
+
+armP = armWithPayload(arm, 0.5);                 % impianto perturbato
+
+gCT.Kp = KpCT; gCT.Kd = KdCT;                     % computed torque (wn=20)
+[Mm,~,~] = computeDynamicsArm(arm, (q0+qf)/2, [0;0;0]);
+md = diag(Mm);  wnpd = 10;                        % PD+gravita' scalato sull'inerzia
+gPD.Kp = md*wnpd^2;  gPD.Kd = 2*md*wnpd;
+
+[Qa,~,~,iA] = simulateArmControl(arm , arm, 'ct' , Qr,QDr,QDDr, dt, gCT);
+[Qb,~,~,iB] = simulateArmControl(armP, arm, 'ct' , Qr,QDr,QDDr, dt, gCT);
+[Qc,~,~,iC] = simulateArmControl(armP, arm, 'pdg', Qr,QDr,QDDr, dt, gPD);
+
+fprintf('  CT  modello perfetto        : err max = %.2e rad\n', iA.maxPosErr);
+fprintf('  CT  payload non modellato    : err max = %.2e rad\n', iB.maxPosErr);
+fprintf('  PD+gravita payload non mod.  : err max = %.2e rad\n', iC.maxPosErr);
+
+eA = sqrt(sum((Qr-Qa).^2,1));
+eB = sqrt(sum((Qr-Qb).^2,1));
+eC = sqrt(sum((Qr-Qc).^2,1));
+figure('Name','Task 1b - Robustezza','Color','w','Position',[200 120 780 470]);
+semilogy(t, max(eA,1e-6), 'LineWidth',1.6); hold on;
+semilogy(t, max(eB,1e-6), 'LineWidth',1.6);
+semilogy(t, max(eC,1e-6), 'LineWidth',1.6);
+grid on; xlabel('t [s]'); ylabel('||q_{ref}-q|| [rad]');
+title('Errore di inseguimento con payload non modellato');
+legend('CT modello perfetto','CT payload non modellato', ...
+       'PD+gravita'' payload non modellato','Location','best');
+end
+
+% ======================================================================
 function ensurePath()
 if exist('createRobotModel', 'file') == 2 && ...
    exist('simulateArmTracking', 'file') == 2 && ...
-   exist('computedTorqueControl', 'file') == 2
+   exist('simulateArmControl', 'file') == 2
     return;
 end
 thisFile = mfilename('fullpath');

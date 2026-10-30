@@ -1,171 +1,106 @@
 function task5_forcePush()
-% Task 5: il robot SPINGE un blocco con forza controllata.
+% Task 5: il robot SPINGE un blocco con FORZA CONTROLLATA.
 %
-% Grandezze calcolate:
-%  AMBIENTE (perche' il blocco si muova):
-%     - spunto (attrito statico):   Fs = mu_s * m * g
-%     - durante il moto (Newton):   F(t) = m*a(t) + mu_k*m*g
-%
-%   Lato ROBOT - statica del
-%   manipolatore, tramite la trasposta dello Jacobiano:
-%     tau = G(q) + Jv(q)^T * F_ee
-%   e, in senso inverso (verifica), la forza si recupera dai torque:
-%     F_ee = (Jv^T)^+ (tau - G)
-%
-% Fasi:
-%   A  avvicinamento al contatto (F = 0)
-%   B  spunto: la forza sale fino a Fs, il blocco e' ancora fermo
-%   C  spinta: il blocco si muove (F = m*a + Fk), l'EE lo seguita
-%   D  rilascio della forza
-%   E  ritiro del braccio (il blocco resta nella nuova posizione)
-%
-% Il moto e' quasi-statico (lento): i termini d'inerzia del BRACCIO sono
-% trascurabili e la coppia e' dominata da gravita' + trasmissione della
-% forza di contatto.
-%
-
+% Il contatto e' ELASTICO (Fc = Ke*penetrazione) e la forza di contatto
+% e' regolata in RETROAZIONE da un anello di forza integrale
+% (xee_dot = ki*(Fdes-Fc)): la forza RISULTA dalla simulazione, non e'
+% imposta. Il blocco si muove secondo Newton + attrito di Coulomb (con
+% spunto statico Fs e dinamico Fk). Le coppie ai giunti seguono dalla
+% statica tau = G(q) + Jv(q)^T*Fc.
 
 ensurePath();
+fprintf('\n===== TASK 5: SPINTA A FORZA CONTROLLATA (contatto elastico) =====\n');
 
-fprintf('\n===== TASK 5: SPINTA DI UN BLOCCO (forze) =====\n');
-
-% ------------------------------------------------------------------
-% MODELLI E SCENA
-% ------------------------------------------------------------------
 robot   = createRobotModel();
 objects = createPushScene();
 arm     = robot.arm;
-qb      = objects.basePose;         % base fissa, yaw = 0
+qb      = objects.basePose;
 block   = objects.block;
+dir     = objects.push.dir(:);
+zc      = objects.contact0(3);
+halfX   = block.size(1)/2;
+ikopts.tol=1e-6; ikopts.maxIter=300;
 
-ikopts.tol = 1e-6; ikopts.maxIter = 300;
-
-% Forze d'attrito (soglie)
 [Fs, Fk] = frictionForces(block);
-fprintf('Blocco: m=%.1f kg, mu_s=%.2f, mu_k=%.2f\n', block.mass, block.mu_s, block.mu_k);
-fprintf('Forza di SPUNTO (statico) Fs = %.2f N;  attrito dinamico Fk = %.2f N\n', Fs, Fk);
+fprintf('Blocco: m=%.1f kg, mu_s=%.2f, mu_k=%.2f  ->  Fs=%.2f N, Fk=%.2f N\n', ...
+    block.mass, block.mu_s, block.mu_k, Fs, Fk);
 
 % ------------------------------------------------------------------
-% CAPACITA' DI FORZA nella posa di contatto (limite di coppia)
+% CAPACITA' DI FORZA (limite di coppia), con gravita' sottratta
+%   vincolo per giunto: |G_i + f*(Jv^T d)_i| <= tauLimit
+%   f_max = min_i (tauLimit - sign(u_i) G_i)/|u_i|,  u=Jv^T d
 % ------------------------------------------------------------------
 q_contact = inverseKinematicsWorld(robot, qb, objects.contact0, robot.q0.arm, ikopts);
 J = geometricJacobian(arm, q_contact); Jv = J(1:3,:);
-dir = objects.push.dir(:);
-% tau_force = Jv^T (f*dir) -> f_max quando max|tau_force| = tauLimit
-unitTau = Jv' * dir;
-fCap = objects.tauLimit / max(abs(unitTau));
-fprintf('Capacita'' di forza in +x (|tau|<=%.0f Nm): F_max ~ %.1f N ', objects.tauLimit, fCap);
-if fCap > Fs
-    fprintf('=> sufficiente a smuovere il blocco (Fs=%.1f N).\n', Fs);
-else
-    fprintf('=> INSUFFICIENTE per lo spunto (Fs=%.1f N).\n', Fs);
+[~,~,Gc] = computeDynamicsArm(arm, q_contact, zeros(arm.n,1));
+u = Jv'*dir; m = abs(u)>1e-9;
+fCap        = min((objects.tauLimit - sign(u(m)).*Gc(m))./abs(u(m)));  % con gravita'
+fCap_nog    = objects.tauLimit/max(abs(u));                            % formula vecchia
+fprintf('Capacita'' di forza in +x (|tau|<=%.0f Nm): F_max=%.1f N (con gravita''); %.1f N trascurandola\n', ...
+    objects.tauLimit, fCap, fCap_nog);
+if fCap>Fs, fprintf('=> sufficiente a vincere lo spunto (Fs=%.1f N).\n', Fs);
+else,       fprintf('=> INSUFFICIENTE per lo spunto (Fs=%.1f N).\n', Fs); end
+
+% ------------------------------------------------------------------
+% SIMULAZIONE CHIUSA: contatto elastico + controllo di forza
+% ------------------------------------------------------------------
+p = struct('m',block.mass,'mu_s',block.mu_s,'mu_k',block.mu_k,'g',block.g, ...
+           'Ke',objects.contact.Ke,'ki',objects.contact.ki,'xface0',objects.contact0(1), ...
+           'dt',objects.force.dt,'F1',objects.force.F1,'F2',objects.force.F2, ...
+           'Tr',objects.force.Tr,'Th1',objects.force.Th1,'Th2',objects.force.Th2);
+sim = simulateForcePush(p);
+
+fprintf('Controllo di forza (Ke=%.0f N/m, ki=%.3f): errore RMS in regolazione = %.3f N\n', ...
+    objects.contact.Ke, objects.contact.ki, sim.ferrStatRms);
+fprintf('Picco di errore allo spunto (transitorio) = %.2f N\n', sim.ferrMax);
+fprintf('Spostamento del blocco (EMERGE dalla dinamica) = %.3f m\n', sim.blockDisp);
+
+% ------------------------------------------------------------------
+% COPPIE AI GIUNTI lungo la spinta (sottocampionato)   tau = G + Jv^T Fc
+% ------------------------------------------------------------------
+N = numel(sim.t); step = max(1, round(0.03/p.dt));   % ~1 frame ogni 30 ms
+idx = 1:step:N;
+Q = zeros(arm.n, numel(idx)); TAU = zeros(arm.n, numel(idx));
+qg = q_contact;
+for j = 1:numel(idx)
+    i = idx(j);
+    Pee = [sim.xee(i); 0; zc];
+    [qj, info] = inverseKinematicsWorld(robot, qb, Pee, qg, ikopts);
+    if ~info.converged, warning('IK non convergente a xee=%.3f', sim.xee(i)); end
+    qg = qj; Q(:,j) = qj;
+    TAU(:,j) = endEffectorForceToTorque(arm, qj, sim.Fc(i)*dir, true);
 end
-
-% ------------------------------------------------------------------
-% CONFIGURAZIONI CHIAVE (IK)
-% ------------------------------------------------------------------
-eeStart = objects.contact0 + [-objects.approachGap; 0; objects.approachGap];
-q_start = inverseKinematicsWorld(robot, qb, eeStart, robot.q0.arm, ikopts);
-d = objects.push.distance;
-q_pushEnd = inverseKinematicsWorld(robot, qb, objects.contact0 + [d;0;0], q_contact, ikopts);
-
-% ------------------------------------------------------------------
-% 4) TIMELINE: Q(t) braccio, QB(t) base, forza F(t), posizione blocco xB(t)
-%    La spinta e' piu' lunga della portata del braccio: durante la
-%    spinta la BASE avanza seguendo il blocco, mentre il braccio
-%    mantiene la postura di contatto (q_contact).
-% ------------------------------------------------------------------
-dt = 0.03;
-Tapp = 1.5; Tbrk = 1.2; Tpush = 2.8; Trel = 0.8; Tret = 1.5;
-
-Q = []; QB = []; Fmag = []; xB = []; TIME = []; tg = 0;
-qb0 = objects.basePose(:);            % [0;0;0]
-
-% --- FASE A: avvicinamento (base ferma, F = 0, blocco fermo) ---
-t = 0:dt:Tapp; [Qs,~,~] = quinticTrajectory(q_start, q_contact, Tapp, t);
-m = numel(t);
-Q = [Q, Qs]; QB = [QB, repmat(qb0,1,m)]; Fmag = [Fmag, zeros(1,m)];
-xB = [xB, zeros(1,m)]; TIME = [TIME, tg+t]; tg = tg+Tapp;
-
-% --- FASE B: spunto (base+braccio fermi, F: 0 -> Fs, blocco fermo) ---
-t = 0:dt:Tbrk; [s,~,~] = quinticTrajectory(0, 1, Tbrk, t); m = numel(t);
-Q = [Q, repmat(q_contact,1,m)]; QB = [QB, repmat(qb0,1,m)]; Fmag = [Fmag, Fs*s];
-xB = [xB, zeros(1,m)]; TIME = [TIME, tg+t]; tg = tg+Tbrk;
-
-% --- FASE C: spinta. Il blocco va 0->d (quintico); la base segue il blocco e il braccio
-%    resta in q_contact,-----
-
-t = 0:dt:Tpush; [xb, ~, ab] = quinticTrajectory(0, d, Tpush, t); m = numel(t);
-QBpush = [qb0(1)+xb; zeros(1,m); zeros(1,m)];   % base trasla di xb in +x
-Fpush = block.mass*ab + Fk;                     % Newton + attrito dinamico
-Q = [Q, repmat(q_contact,1,m)]; QB = [QB, QBpush]; Fmag = [Fmag, Fpush];
-xB = [xB, xb]; TIME = [TIME, tg+t]; tg = tg+Tpush;
-
-qbEnd = [qb0(1)+d; 0; 0];   % posa base a fine spinta
-
-% --- FASE D: rilascio (base+braccio fermi a fine corsa, F: Fk -> 0) ---
-t = 0:dt:Trel; [s,~,~] = quinticTrajectory(1, 0, Trel, t); m = numel(t);
-Q = [Q, repmat(q_pushEnd,1,m)]; QB = [QB, repmat(qbEnd,1,m)]; Fmag = [Fmag, Fk*s];
-xB = [xB, d*ones(1,m)]; TIME = [TIME, tg+t]; tg = tg+Trel;
-
-% --- FASE E: ritiro del braccio (base ferma, F = 0, blocco resta a d) ---
-t = 0:dt:Tret; [Qs,~,~] = quinticTrajectory(q_pushEnd, q_start, Tret, t); m = numel(t);
-Q = [Q, Qs]; QB = [QB, repmat(qbEnd,1,m)]; Fmag = [Fmag, zeros(1,m)];
-xB = [xB, d*ones(1,m)]; TIME = [TIME, tg+t];
-
-nStep = size(Q,2);
-fprintf('Campioni totali: %d (dt=%.3f s). Spostamento blocco = %.2f m\n', nStep, dt, d);
-fprintf('Avanzamento della base durante la spinta: %.2f m (spinta oltre la portata del braccio)\n', d);
-
-% ------------------------------------------------------------------
-% CALCOLI SULLA FORZA lungo la traiettoria
-%    tau = G(q) + Jv^T F ;  verifica inversa F_rec = (Jv^T)^+ (tau - G)
-% ------------------------------------------------------------------
-TAU = zeros(arm.n, nStep);
-Frec = zeros(1, nStep);        % forza ricostruita (componente x)
-for i = 1:nStep
-    F_ee = Fmag(i) * objects.push.dir;
-    TAU(:,i) = endEffectorForceToTorque(arm, Q(:,i), F_ee, true);
-    Fv = torqueToEndEffectorForce(arm, Q(:,i), TAU(:,i), true);
-    Frec(i) = Fv(1);
-end
-fprintf('Verifica dualita'' forza<->coppia: err max |F_rec - F| = %.2e N\n', ...
-    max(abs(Frec - Fmag)));
 fprintf('Coppia massima ai giunti durante la spinta: %.2f Nm\n', max(abs(TAU(:))));
 
 % ------------------------------------------------------------------
 % ANIMAZIONE 3D
 % ------------------------------------------------------------------
-figure('Name','Task 5 - Spinta con forza controllata','Color','w', ...
-       'Position',[100 100 900 680]);
+figure('Name','Task 5 - Spinta a forza controllata','Color','w','Position',[100 100 900 680]);
 setupFigurePush(objects);
-
 blockC = block.center0;
-Tee = forwardKinematicsWorld(robot, QB(:,1), Q(:,1));
+Tee = forwardKinematicsWorld(robot, qb, Q(:,1));
 hScene = drawPushScene(objects, blockC, [0;0;0], Tee(1:3,4));
-hRobot = drawRobot(robot, QB(:,1), Q(:,1));
-
-for i = 1:nStep
-    hRobot = drawRobot(robot, QB(:,i), Q(:,i), hRobot);
-    Tee = forwardKinematicsWorld(robot, QB(:,i), Q(:,i));
-    blockC = block.center0 + [xB(i);0;0];
-    Fvec = Fmag(i) * objects.push.dir;
-    hScene = drawPushScene(objects, blockC, Fvec, Tee(1:3,4), hScene);
-    drawnow; pause(dt*0.5);
+hRobot = drawRobot(robot, qb, Q(:,1));
+for j = 1:numel(idx)
+    i = idx(j);
+    hRobot = drawRobot(robot, qb, Q(:,j), hRobot);
+    Tee = forwardKinematicsWorld(robot, qb, Q(:,j));
+    blockC = [sim.xface(i)+halfX; 0; block.center0(3)];
+    hScene = drawPushScene(objects, blockC, sim.Fc(i)*dir, Tee(1:3,4), hScene);
+    drawnow; pause(0.01);
 end
 fprintf('Task completato.\n');
 
 % ------------------------------------------------------------------
 % GRAFICI
 % ------------------------------------------------------------------
-plotResultsPush(TIME, Fmag, TAU, xB, QB(1,:), Frec, Fs, Fk);
-
+plotResultsForce(sim, Fs, Fk, sim.t(idx), TAU);
 end
 
 % ======================================================================
 function ensurePath()
-if exist('createPushScene','file')==2 && ...
-   exist('endEffectorForceToTorque','file')==2 && exist('frictionForces','file')==2
+if exist('createPushScene','file')==2 && exist('simulateForcePush','file')==2 && ...
+   exist('frictionForces','file')==2
     return;
 end
 thisFile = mfilename('fullpath');
@@ -174,29 +109,32 @@ run(fullfile(root,'startup_project.m'));
 end
 
 % ======================================================================
-function plotResultsPush(TIME, Fmag, TAU, xB, baseX, Frec, Fs, Fk)
-figure('Name','Task 5 - Forze e coppie','Color','w','Position',[1010 100 700 720]);
+function plotResultsForce(sim, Fs, Fk, tTau, TAU)
+figure('Name','Task 5 - Forza e coppie','Color','w','Position',[1010 90 700 740]);
 
-subplot(3,1,1);
-plot(TIME, Fmag, 'LineWidth', 1.8); hold on;
-plot(TIME, Frec, 'r--', 'LineWidth', 1.2);
-yline(Fs, ':', 'F_s (spunto)', 'LabelHorizontalAlignment','left');
-yline(Fk, ':', 'F_k (dinamico)', 'LabelHorizontalAlignment','left');
+subplot(4,1,1);
+plot(sim.t, sim.Fdes, 'LineWidth',1.8); hold on;
+plot(sim.t, sim.Fc, 'r-', 'LineWidth',1.2);
+yline(Fs,':','F_s (spunto)','LabelHorizontalAlignment','left');
+yline(Fk,':','F_k (dinamico)','LabelHorizontalAlignment','left');
 grid on; ylabel('F [N]');
-title('Forza esercitata dall''EE: comandata vs ricostruita da \tau');
-legend('F comandata','F ricostruita (J^T)','Location','best');
+title('Forza: desiderata vs misurata (dal contatto elastico)');
+legend('F_{des}','F_{c} (misurata)','Location','best');
 
-subplot(3,1,2);
-plot(TIME, TAU', 'LineWidth', 1.5); grid on;
-ylabel('\tau [Nm]');
-title('Coppie di giunto  (\tau = G(q) + J_v^T F)');
+subplot(4,1,2);
+plot(sim.t, sim.Fdes - sim.Fc, 'LineWidth',1.4); grid on;
+ylabel('e_F [N]'); title('Errore di forza (desiderata - misurata)');
+
+subplot(4,1,3);
+plot(sim.t, (sim.xface-sim.xface(1))*100, 'LineWidth',1.8); hold on;
+plot(sim.t, (sim.xee-sim.xee(1))*100, '--', 'LineWidth',1.4);
+grid on; ylabel('spost. [cm]');
+title('Spostamento del blocco (emerge) e dell''end-effector');
+legend('blocco','EE','Location','best');
+
+subplot(4,1,4);
+plot(tTau, TAU', 'LineWidth',1.4); grid on;
+xlabel('t [s]'); ylabel('\tau [Nm]');
+title('Coppie di giunto  (\tau = G + J_v^T F_c)');
 legend('\tau_1','\tau_2','\tau_3','Location','best');
-
-subplot(3,1,3);
-plot(TIME, xB*100, 'LineWidth', 1.8); hold on;
-plot(TIME, baseX*100, '--', 'LineWidth', 1.8);
-grid on; xlabel('t [s]'); ylabel('spostamento [cm]');
-title('Spostamento del blocco e avanzamento della base');
-legend('blocco','base','Location','best');
-
 end
