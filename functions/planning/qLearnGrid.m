@@ -22,6 +22,11 @@ gc = xy2cell(grid, goalXY);   gc = nearestFree(grid, gc);
 startS = sIdx(sc(1), sc(2));
 goalS  = sIdx(gc(1), gc(2));
 
+% penalita' collisione braccio (opzionale): maschera (r,c,azione)
+armBlocked = []; armPen = -3;
+if isfield(opts,'armBlocked'), armBlocked = opts.armBlocked; end
+if isfield(opts,'armPen'),     armPen     = opts.armPen;     end
+
 %Inizializzazione [stati x azioni]
 Q = zeros(ny*nx, nA);
 
@@ -70,17 +75,20 @@ for ep = 1:opts.episodes
             [~, a] = max(Q(s,:));
         end
         nr = r + dR(a); nc = c + dC(a);
-        % verifica collisioni o uscita dai bordi
+        % collisione base (bordi/muri) oppure braccio nell'ostacolo
         blocked = nr<1 || nr>ny || nc<1 || nc>nx || grid.occ(nr,nc);
-        if blocked
-            rBase = -3; ns = s; nr = r; nc = c;
+        armBlk = ~blocked && ~isempty(armBlocked) && ...
+                 sIdx(nr,nc)~=goalS && armBlocked(nr,nc,a);
+        if blocked || armBlk
+            if armBlk, rBase = armPen; else, rBase = -3; end
+            ns = s; nr = r; nc = c;
         else
             ns = sIdx(nr,nc);
             if ns == goalS, rBase = 100; else, rBase = -1; end
         end
-        % Applicazione shaping: F(s, s') = gamma * Phi(s') - Phi(s)
+        % shaping: F(s,s') = gamma*Phi(s') - Phi(s) (solo se ci si muove)
         rew = rBase;
-        if opts.shape && ~blocked
+        if opts.shape && ~blocked && ~armBlk
             rew = rew + opts.gamma*Phi(nr,nc) - Phi(r,c);
         end
 

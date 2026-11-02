@@ -13,7 +13,7 @@ robot   = createRobotModel();
 objects = createNavScene();
 grid = occupancyGrid(objects);
 goalXY = objects.goal';
-q_neutral = robot.q0.arm;
+q_neutral = [0; pi/2; -5*pi/6];   % posa compatta (raggio ~0.12 m): alla meta non tocca i muri da nessun orientamento
 
 % ------------------------------------------------------------------
 % APPRENDIMENTO DELLA POLITICA GLOBALE (partenze casuali)
@@ -30,13 +30,16 @@ opts.shape      = true;
 opts.shapeC     = 0.10;
 opts.logEvery   = 200;
 opts.randomStart= true;        % <-- ogni episodio parte da una cella casuale
+opts.armMargin  = 0.03;        % margine di sicurezza braccio-ostacolo
+opts.armBlocked = armBlockedMask(robot, objects, grid, q_neutral, opts.armMargin);
+opts.armPen     = -3;          % penalita' se il braccio tocca un muro
 
 rng(1);
 fprintf('Addestramento Q-learning (%d episodi, partenze casuali)...\n', opts.episodes);
 [Q, ~, ~, hist] = qLearnGrid(grid, objects.demoStarts(:,1)', goalXY, opts);
 
 % copertura: quante celle attraversa la politica per raggiungere la meta
-[ok, tot] = policyCoverage(grid, Q, goalXY);
+[ok, tot] = policyCoverage(grid, Q, goalXY, opts.armBlocked);
 fprintf('POTENZIALE: da %d/%d celle libere (%.1f%%) la politica raggiunge la meta.\n', ...
     ok, tot, 100*ok/tot);
 
@@ -44,7 +47,7 @@ fprintf('POTENZIALE: da %d/%d celle libere (%.1f%%) la politica raggiunge la met
 nStart = size(objects.demoStarts,2);
 paths = cell(1,nStart);
 for i=1:nStart
-    paths{i} = greedyRollout(grid, Q, objects.demoStarts(:,i)', goalXY);
+    paths{i} = greedyRollout(grid, Q, objects.demoStarts(:,i)', goalXY, opts.armBlocked);
 end
 
 % ------------------------------------------------------------------
@@ -99,7 +102,7 @@ plotLearningCurve(hist, 'Task 7 - Curva di apprendimento (RL)');
 end
 
 % ======================================================================
-function path = greedyRollout(grid, Q, startXY, goalXY)
+function path = greedyRollout(grid, Q, startXY, goalXY, armBlocked)
 [ny, nx] = size(grid.occ);
 dR = [-1 -1 -1  0 0  1 1 1]; dC = [-1  0  1 -1 1 -1 0 1];
 sIdx = @(r,c) (c-1)*ny + r;
@@ -113,6 +116,7 @@ for k=1:cap
     [~,a] = max(Q(sIdx(r,c),:));
     nr=r+dR(a); nc=c+dC(a);
     if nr<1||nr>ny||nc<1||nc>nx||grid.occ(nr,nc), break; end
+    if ~isempty(armBlocked) && ~(nr==gr&&nc==gc) && armBlocked(nr,nc,a), break; end
     r=nr; c=nc; path(end+1,:)=[grid.xs(c), grid.ys(r)]; %#ok<AGROW>
     vis(r,c)=vis(r,c)+1; if vis(r,c)>=3, break; end
 end
@@ -134,7 +138,7 @@ end
 end
 
 % ======================================================================
-function [ok, tot] = policyCoverage(grid, Q, goalXY)
+function [ok, tot] = policyCoverage(grid, Q, goalXY, armBlocked)
 [ny, nx] = size(grid.occ);
 dR = [-1 -1 -1  0 0  1 1 1]; dC = [-1  0  1 -1 1 -1 0 1];
 sIdx = @(r,c) (c-1)*ny + r;
@@ -148,6 +152,7 @@ for r0=1:ny
             if r==gr && c==gc, reached=true; break; end
             [~,a]=max(Q(sIdx(r,c),:)); nr=r+dR(a); nc=c+dC(a);
             if nr<1||nr>ny||nc<1||nc>nx||grid.occ(nr,nc), break; end
+            if ~isempty(armBlocked) && ~(nr==gr&&nc==gc) && armBlocked(nr,nc,a), break; end
             r=nr; c=nc; vis(r,c)=vis(r,c)+1; if vis(r,c)>=3, break; end
         end
         if reached, ok=ok+1; end
