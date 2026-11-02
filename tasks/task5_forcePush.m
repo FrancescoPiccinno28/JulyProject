@@ -2,7 +2,7 @@ function task5_forcePush()
 % Task 5: il robot SPINGE un blocco con FORZA CONTROLLATA.
 %
 % Il contatto e' ELASTICO (Fc = Ke*penetrazione) e la forza di contatto
-% e' regolata in RETROAZIONE da un anello di forza integrale
+% e' regolata in RETROAZIONE da un controllo di ammettenza
 % (xee_dot = ki*(Fdes-Fc)): la forza risulta dalla simulazione, non e'
 % imposta. Il blocco si muove secondo Newton + attrito di Coulomb (con
 % spunto statico Fs e dinamico Fk). Le coppie ai giunti seguono dalla

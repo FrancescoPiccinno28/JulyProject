@@ -54,7 +54,7 @@ for ep = 1:opts.episodes
     if isfield(opts,'randomStart') && opts.randomStart
         while true
             rr = randi(ny); cc = randi(nx);
-            if ~grid.occ(rr,cc), break; end
+            if ~grid.occ(rr,cc) && sIdx(rr,cc) ~= goalS, break; end  % meta esclusa dagli start
         end
         r = rr; c = cc; s = sIdx(r,c);
     else
@@ -84,8 +84,12 @@ for ep = 1:opts.episodes
             rew = rew + opts.gamma*Phi(nr,nc) - Phi(r,c);
         end
 
-        % Aggiornamento TD(0) di Bellman (passo di apprendimento)
-        Q(s,a) = Q(s,a) + opts.alpha*(rew + opts.gamma*max(Q(ns,:)) - Q(s,a));
+        % TD(0): la meta e' terminale (nessun bootstrap)
+        if ns == goalS
+            Q(s,a) = Q(s,a) + opts.alpha*(rew - Q(s,a));
+        else
+            Q(s,a) = Q(s,a) + opts.alpha*(rew + opts.gamma*max(Q(ns,:)) - Q(s,a));
+        end
 
         % Registro il reward reale non alterato dallo shaping
         epReward = epReward + rBase;        % ricompensa VERA (senza shaping)

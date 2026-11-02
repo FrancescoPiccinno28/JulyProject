@@ -88,7 +88,7 @@ for i = 1:nStart
     set(hTitle,'String',sprintf('Partenza %d: arrivata alla piazzola!', i));
     pause(0.3);
 end
-set(hTitle,'String','Task 7 completato: una sola politica, tante partenze');
+set(hTitle,'String','Task 7 completato');
 fprintf('Task completato.\n');
 
 % ------------------------------------------------------------------
