@@ -39,10 +39,13 @@ arm.I = cell(1,3);
 for i = 1:3
     l = arm.link_length(i);
     m_i = arm.m(i);
-    Ixx = (1/12)*m_i*l^2;   % asta sottile, assi trasversali
-    Iyy = Ixx;
-    Izz = 0.5*m_i*arm.r(i)^2; % asse longitudinale del link
-    arm.I{i} = diag([Ixx, Iyy, Izz]);
+    It = (1/12)*m_i*l^2;      % assi trasversali
+    Il = 0.5*m_i*arm.r(i)^2;  % asse longitudinale
+    if i == 1
+        arm.I{i} = diag([It, Il, It]);   % colonna lungo y1
+    else
+        arm.I{i} = diag([Il, It, It]);   % braccio/avambraccio lungo x
+    end
 end
 
 arm.g = 9.81; % acc. di gravità
