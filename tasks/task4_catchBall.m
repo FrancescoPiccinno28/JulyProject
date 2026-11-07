@@ -13,7 +13,7 @@ fprintf('\n===== TASK 4: CATTURA AL VOLO (intercettazione) =====\n');
 % ------------------------------------------------------------------
 % MODELLI
 % ------------------------------------------------------------------
-robot   = createRobotModel();
+robot   = createRobotModel(); 
 objects = createProjectileScene();
 arm     = robot.arm;
 
