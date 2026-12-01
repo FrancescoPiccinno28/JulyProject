@@ -1,4 +1,58 @@
-# JulyProject — Robot mobile manipolatore 3 DOF (Pick & Place)
+**English** · [Italiano](#versione-italiana)
+
+# JulyProject — 3-DOF mobile manipulator (Pick & Place)
+
+A modular **MATLAB** project, developed for the *Fundamentals of Robotics* course at the University of Salento, for a **3-degree-of-freedom robotic arm** mounted on a **mobile base** performing **pick & place** and related tasks.
+
+All the robotics equations (kinematics, dynamics, trajectories) are **implemented from scratch**, without dedicated MATLAB toolboxes such as the Robotics System Toolbox.
+
+## Model
+
+- **Kinematics**: standard Denavit-Hartenberg convention; numerical inverse kinematics (Newton + damped least squares) based on the geometric Jacobian, robust near singularities.
+- **Dynamics**: Euler-Lagrange formulation. The inertia matrix is built from the Jacobians of the centres of mass; Coriolis terms come from the Christoffel symbols (finite differences on M) and gravity from the gradient of the potential energy.
+- **Mobile base**: planar unicycle with state `[x, y, theta]`.
+- **Trajectories**: quintic polynomial profiles with zero velocity and acceleration at the end of each segment.
+
+## Tasks
+
+The `tasks/` folder contains one script per task, reusing the same models and functions:
+
+| Script | Task |
+| --- | --- |
+| `task1_pickPlace.m` · `task1_pickPlaceTorque.m` | Pick & place (kinematic and torque-based versions) |
+| `task2_pickPlaceRamp.m` | Pick & place with a ramp |
+| `task3_pickPlaceObstacles.m` · `task3b_pickPlaceObstaclesRL.m` | Pick & place with obstacles (classic and reinforcement-learning versions) |
+| `task4_catchBall.m` · `task4b_catchBallRL.m` · `task4c_catchBallRL_Joint.m` | Catching a ball (classic and reinforcement-learning versions) |
+| `task5_forcePush.m` | Pushing with force |
+| `task6_throwBall.m` | Throwing a ball |
+| `task7_navRL.m` | Navigation with reinforcement learning |
+| `task8_learnParameters.m` | Learning model parameters |
+| `task9_pegInHole.m` | Peg-in-hole insertion |
+
+## How to run
+
+From the MATLAB Command Window, in the project folder:
+
+```matlab
+startup_project      % run once to set up the path
+task1_pickPlace      % run task 1 (or any other script in tasks/)
+```
+
+## Folder structure
+
+```
+models/        Robot and object models (3-DOF arm with DH and dynamic parameters, mobile base, objects)
+functions/     kinematics/, dynamics/, mobileBase/, trajectory/, visualization/
+tasks/         One script per task
+```
+
+---
+
+<a id="versione-italiana"></a>
+
+## Versione italiana
+
+### JulyProject — Robot mobile manipolatore 3 DOF (Pick & Place)
 
 Progetto MATLAB modulare per un braccio robotico a **3 gradi di libertà**
 montato su una **base mobile**, che esegue un task di **pick & place**.
